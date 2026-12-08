@@ -1,18 +1,54 @@
 package org.example;
 
 import io.cucumber.java.en.*;
+import io.cucumber.datatable.DataTable;
+import java.math.BigDecimal;
+import java.util.Map;
 import static org.assertj.core.api.Assertions.*;
 
 public class ChargingPointSteps {
-    private final ChargingPointManager manager = new ChargingPointManager();
+    private final ChargingStationManager stations = new ChargingStationManager();
+    private final ChargingPointManager manager = new ChargingPointManager(stations);
     private ChargingPoint selected;
     private Throwable error;
 
     @Given("station {string} has {int} charging points")
     public void seed(String station, int count) {
+        stations.createStation(station, "Station " + station, "Vienna");
         for (int i = 1; i <= count; i++) {
             manager.add(station, "P" + i, "Bay " + i, ChargingMode.AC);
         }
+    }
+
+    @Given("the network has these registered stations and points:")
+    public void seedNetwork(DataTable table) {
+        for (Map<String, String> row : table.asMaps()) {
+            seed(row.get("station"), Integer.parseInt(row.get("count")));
+        }
+    }
+
+    @Then("all {int} registered stations have between {int} and {int} points")
+    public void checkNetwork(int count, int minimum, int maximum) {
+        assertThat(stations.getStations()).hasSize(count).allSatisfy(station ->
+                assertThat(manager.list(station.getId()).size()).isBetween(minimum, maximum));
+    }
+
+    @Given("the {word} tariff at station {string} is {string} EUR per kWh and {string} EUR per minute")
+    public void setTariff(String mode, String station, String energy, String time) {
+        stations.applyTariff(station, ChargingMode.valueOf(mode),
+                new StationTariff(new BigDecimal(energy), new BigDecimal(time)));
+    }
+
+    @Then("point {string} at station {string} uses {string} EUR per kWh and {string} EUR per minute")
+    public void checkPointTariff(String point, String station, String energy, String time) {
+        StationTariff tariff = manager.tariffFor(station, point);
+        assertThat(tariff.energyRate()).isEqualByComparingTo(energy);
+        assertThat(tariff.timeRate()).isEqualByComparingTo(time);
+    }
+
+    @Then("the unknown station is rejected")
+    public void unknownStation() {
+        assertThat(error).isInstanceOf(IllegalArgumentException.class).hasMessageStartingWith("Unknown station ID:");
     }
 
     @Given("point {string} at station {string} has status {word}")

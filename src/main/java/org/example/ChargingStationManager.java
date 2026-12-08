@@ -21,8 +21,8 @@ public class ChargingStationManager {
         requireStation(id).edit(name, location);
     }
 
-    public void applyTariff(String id, StationTariff tariff) {
-        requireStation(id).applyTariff(tariff);
+    public void applyTariff(String id, ChargingMode mode, StationTariff tariff) {
+        requireStation(id).applyTariff(mode, tariff);
     }
 
     public Optional<ChargingStation> findStation(String id) {
@@ -33,7 +33,7 @@ public class ChargingStationManager {
         return List.copyOf(stations.values());
     }
 
-    private ChargingStation requireStation(String id) {
+    ChargingStation requireStation(String id) {
         return findStation(id)
                 .orElseThrow(() -> new IllegalArgumentException("Unknown station ID: " + id));
     }

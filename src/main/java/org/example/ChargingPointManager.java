@@ -4,14 +4,25 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.NoSuchElementException;
+import java.util.Objects;
 
 public class ChargingPointManager {
     private final Map<String, Map<String, ChargingPoint>> pointsByStation = new LinkedHashMap<>();
 
+    private final ChargingStationManager stations;
+
+    public ChargingPointManager(ChargingStationManager stations) {
+        this.stations = Objects.requireNonNull(stations);
+    }
+
+    public StationTariff tariffFor(String stationId, String pointId) {
+        ChargingPoint point = get(stationId, pointId);
+        return stations.requireStation(stationId).getTariff(point.mode()).orElseThrow(
+                () -> new NoSuchElementException("No " + point.mode() + " tariff for " + stationId));
+    }
+
     public ChargingPoint add(String stationId, String pointId, String label, ChargingMode mode) {
-        if (stationId == null || stationId.isBlank()) {
-            throw new IllegalArgumentException("Station ID is required");
-        }
+        stations.requireStation(stationId);
         var point = new ChargingPoint(pointId, label, mode, ChargingPointStatus.AVAILABLE);
         var points = pointsByStation.computeIfAbsent(stationId, key -> new LinkedHashMap<>());
         if (points.putIfAbsent(pointId, point) != null) {

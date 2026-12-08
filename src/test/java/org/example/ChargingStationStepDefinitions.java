@@ -41,7 +41,7 @@ public class ChargingStationStepDefinitions {
     @Given("charging station {string} has an applied tariff of {string} EUR per kWh and {string} EUR per minute")
     @When("the operator sets charging station {string} to {string} EUR per kWh and {string} EUR per minute")
     public void applyTariff(String id, String energyRate, String timeRate) {
-        manager.applyTariff(id, new StationTariff(new BigDecimal(energyRate), new BigDecimal(timeRate)));
+        manager.applyTariff(id, ChargingMode.AC, new StationTariff(new BigDecimal(energyRate), new BigDecimal(timeRate)));
     }
 
     @Then("charging station {string} has a current tariff of {string} EUR per kWh and {string} EUR per minute")
@@ -51,7 +51,7 @@ public class ChargingStationStepDefinitions {
 
     @Then("charging station {string} has no tariff")
     public void checkNoTariff(String id) {
-        assertTrue(manager.findStation(id).orElseThrow().getTariff().isEmpty());
+        assertTrue(manager.findStation(id).orElseThrow().getTariff(ChargingMode.AC).isEmpty());
     }
 
     @Given("the following charging stations are registered:")
@@ -90,12 +90,22 @@ public class ChargingStationStepDefinitions {
 
     @When("the customer views the current tariff for charging station {string}")
     public void viewCurrentTariff(String id) {
-        viewedTariff = manager.findStation(id).orElseThrow().getTariff().orElseThrow();
+        viewedTariff = manager.findStation(id).orElseThrow().getTariff(ChargingMode.AC).orElseThrow();
     }
 
     @Then("the customer sees {string} EUR per kWh and {string} EUR per minute")
     public void checkViewedTariff(String energyRate, String timeRate) {
         checkTariffRates(viewedTariff, energyRate, timeRate);
+    }
+
+    @When("the operator sets the {word} tariff at {string} to {string} EUR per kWh and {string} EUR per minute")
+    public void applyModeTariff(String mode, String id, String energy, String time) {
+        manager.applyTariff(id, ChargingMode.valueOf(mode), new StationTariff(new BigDecimal(energy), new BigDecimal(time)));
+    }
+
+    @When("the customer views the {word} tariff at {string}")
+    public void viewModeTariff(String mode, String id) {
+        viewedTariff = manager.requireStation(id).getTariff(ChargingMode.valueOf(mode)).orElseThrow();
     }
 
     private ChargingStation findListedStation(String id) {
@@ -106,7 +116,7 @@ public class ChargingStationStepDefinitions {
     }
 
     private static void checkTariff(ChargingStation station, String energyRate, String timeRate) {
-        checkTariffRates(station.getTariff().orElseThrow(), energyRate, timeRate);
+        checkTariffRates(station.getTariff(ChargingMode.AC).orElseThrow(), energyRate, timeRate);
     }
 
     private static void checkTariffRates(StationTariff tariff, String energyRate, String timeRate) {
